@@ -6,19 +6,29 @@ use eframe::egui::{
     self, Color32, CornerRadius, Frame, Margin, RichText, Sense, Stroke, color_picker, vec2,
 };
 
+use serde::{Deserialize, Serialize};
+
 use crate::theme;
 
 /// An on/off option with a color (used for the swatch and later for the overlay).
+#[derive(Clone, Serialize, Deserialize)]
 pub struct Toggle {
+    /// Fixed in code; restored from defaults on load.
+    #[serde(skip)]
     pub label: &'static str,
+    /// Saved copy of the label. If it no longer matches the code (an option was
+    /// renamed or reordered), the saved values are dropped for the new defaults.
+    #[serde(rename = "label", default)]
+    key: String,
     pub color: Color32,
     pub enabled: bool,
 }
 
 impl Toggle {
-    const fn new(label: &'static str, color: Color32) -> Self {
+    fn new(label: &'static str, color: Color32) -> Self {
         Self {
             label,
+            key: label.to_owned(),
             color,
             enabled: false,
         }
@@ -26,7 +36,9 @@ impl Toggle {
 }
 
 /// A group of car models sharing a rarity tier and color (e.g. Common, Exotic).
+#[derive(Serialize, Deserialize)]
 pub struct CarTier {
+    #[serde(skip)]
     pub name: &'static str,
     pub color: Color32,
     pub cars: Vec<Toggle>,
@@ -42,6 +54,8 @@ impl CarTier {
     }
 }
 
+#[derive(Serialize, Deserialize)]
+#[serde(default)]
 pub struct EspSettings {
     /// Master switch: when off, nothing is drawn regardless of the options below.
     pub enabled: bool,
@@ -101,9 +115,9 @@ impl Default for EspSettings {
             loot: [
                 Toggle::new("Common", Color32::from_rgb(0x9C, 0xA3, 0xAF)),
                 Toggle::new("Uncommon", Color32::from_rgb(0x4A, 0xDE, 0x80)),
-                Toggle::new("Rare", Color32::from_rgb(0x38, 0xBD, 0xF8)),
+                Toggle::new("Epic", Color32::from_rgb(0xF4, 0x72, 0xB6)),
                 Toggle::new("Legendary", Color32::from_rgb(0xF5, 0x9E, 0x0B)),
-                Toggle::new("Exotic", Color32::from_rgb(0xE8, 0x79, 0xF9)),
+                Toggle::new("Exotic", Color32::from_rgb(0xEF, 0x44, 0x44)),
             ],
             loot_types: [
                 Toggle::new("Loot boxes", Color32::from_rgb(0xC0, 0x84, 0xFC)),
@@ -153,6 +167,46 @@ impl Default for EspSettings {
                 Toggle::new("Distance", Color32::from_rgb(0x94, 0xA3, 0xB8)),
             ],
             vehicle_max_distance: 500.0,
+        }
+    }
+}
+
+impl EspSettings {
+    /// After loading from disk: put back the labels. An option whose saved name
+    /// doesn't match the code anymore gets its defaults; if a list's length
+    /// changed, that whole list is reset.
+    pub fn restore_labels(&mut self) {
+        let d = Self::default();
+        copy_labels(&mut self.players, &d.players);
+        copy_labels(&mut self.draw, &d.draw);
+        copy_labels(&mut self.loot, &d.loot);
+        copy_labels(&mut self.loot_types, &d.loot_types);
+        copy_labels(&mut self.world, &d.world);
+        copy_labels(&mut self.vehicle_draw, &d.vehicle_draw);
+
+        let tiers_match = self.car_tiers.len() == d.car_tiers.len()
+            && self
+                .car_tiers
+                .iter()
+                .zip(&d.car_tiers)
+                .all(|(a, b)| a.cars.len() == b.cars.len());
+        if tiers_match {
+            for (t, dt) in self.car_tiers.iter_mut().zip(&d.car_tiers) {
+                t.name = dt.name;
+                copy_labels(&mut t.cars, &dt.cars);
+            }
+        } else {
+            self.car_tiers = d.car_tiers;
+        }
+    }
+}
+
+fn copy_labels(dst: &mut [Toggle], src: &[Toggle]) {
+    for (a, b) in dst.iter_mut().zip(src) {
+        if a.key == b.key {
+            a.label = b.label;
+        } else {
+            *a = b.clone();
         }
     }
 }

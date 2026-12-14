@@ -3,9 +3,11 @@
 mod app;
 mod assets;
 mod auth;
+mod config;
 mod esp;
 mod freecam;
 mod home;
+mod settings;
 mod theme;
 
 fn main() -> eframe::Result {
@@ -14,6 +16,7 @@ fn main() -> eframe::Result {
     let options = eframe::NativeOptions {
         viewport: eframe::egui::ViewportBuilder::default()
             .with_title("Syncro Engine")
+            .with_app_id(config::APP_ID)
             .with_inner_size([960.0, 740.0])
             .with_min_inner_size([480.0, 600.0])
             .with_icon(icon),
@@ -21,7 +24,7 @@ fn main() -> eframe::Result {
     };
 
     eframe::run_native(
-        "Syncro Engine",
+        config::APP_ID,
         options,
         Box::new(|cc| Ok(Box::new(app::SyncroApp::new(cc)))),
     )

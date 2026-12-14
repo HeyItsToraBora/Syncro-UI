@@ -3,9 +3,13 @@
 
 use eframe::egui::{self, CornerRadius, Key, RichText, Sense, Stroke, vec2};
 
+use serde::{Deserialize, Serialize};
+
 use crate::esp::{card, collapsible_card, dim_unless, switch};
 use crate::theme;
 
+#[derive(Serialize, Deserialize)]
+#[serde(default)]
 pub struct FreeCamSettings {
     /// Master switch for the free camera.
     pub enabled: bool,
@@ -37,6 +41,7 @@ pub struct FreeCamSettings {
     pub show_info: bool,
 
     /// UI-only: waiting for a key press to rebind `toggle_key`.
+    #[serde(skip)]
     listening: bool,
 }
 

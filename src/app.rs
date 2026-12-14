@@ -36,6 +36,18 @@ impl SyncroApp {
 }
 
 impl eframe::App for SyncroApp {
+    /// Closing the window: keep unsaved changes if auto-save is on.
+    fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
+        if let Screen::Home(home) = &mut self.screen {
+            home.save_if_needed();
+        }
+    }
+
+    /// We save our own JSON file; don't let eframe write its own state file.
+    fn persist_egui_memory(&self) -> bool {
+        false
+    }
+
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         match &mut self.screen {
             Screen::Auth(auth) => {
@@ -45,6 +57,7 @@ impl eframe::App for SyncroApp {
             }
             Screen::Home(home) => {
                 if let Some(HomeAction::SignOut) = home.show(ctx, &self.assets) {
+                    ctx.set_zoom_factor(1.0);
                     self.screen = Screen::Auth(AuthScreen::default());
                 }
             }

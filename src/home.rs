@@ -5,29 +5,37 @@ use eframe::egui::{
     Stroke, vec2,
 };
 
+use serde::{Deserialize, Serialize};
+
 use crate::assets::Assets;
-use crate::esp::{self, EspSettings};
-use crate::freecam::{self, FreeCamSettings};
-use crate::theme;
+use crate::config::Config;
+use crate::settings::{self, Reset, SaveState, SettingsAction};
+use crate::{esp, freecam, theme};
+
+/// Seconds to wait after the last change before auto-saving.
+const AUTO_SAVE_DELAY: f64 = 1.0;
 
 const SIDEBAR_WIDTH: f32 = 230.0;
 
-#[derive(Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub enum Section {
     #[default]
     Esp,
     FreeCam,
     HawkEye,
+    Settings,
 }
 
 impl Section {
-    pub const ALL: [Section; 3] = [Section::Esp, Section::FreeCam, Section::HawkEye];
+    /// Pages listed under MENU. Settings is shown separately.
+    pub const MENU: [Section; 3] = [Section::Esp, Section::FreeCam, Section::HawkEye];
 
     pub fn title(self) -> &'static str {
         match self {
             Section::Esp => "ESP",
             Section::FreeCam => "Free Cam",
             Section::HawkEye => "Hawk Eye",
+            Section::Settings => "Settings",
         }
     }
 }
@@ -39,22 +47,93 @@ pub enum HomeAction {
 pub struct HomeScreen {
     pub username: String,
     section: Section,
-    pub esp: EspSettings,
-    pub freecam: FreeCamSettings,
+    pub config: Config,
+    save: SaveState,
 }
 
 impl HomeScreen {
+    /// Loads the saved config from disk.
     pub fn new(username: String) -> Self {
+        let (config, error) = Config::load();
+        let section = if config.remember_section {
+            config.last_section
+        } else {
+            Section::default()
+        };
+        let mut save = SaveState::default();
+        save.saved_json = config.to_json();
+        save.error = error;
         Self {
             username,
-            section: Section::default(),
-            esp: EspSettings::default(),
-            freecam: FreeCamSettings::default(),
+            section,
+            config,
+            save,
+        }
+    }
+
+    /// Write the config to disk now.
+    pub fn save_now(&mut self) {
+        let json = self.config.to_json();
+        match Config::write(&json) {
+            Ok(()) => {
+                self.save.saved_json = json;
+                self.save.dirty_since = None;
+                self.save.error = None;
+            }
+            Err(e) => self.save.error = Some(format!("Couldn't save: {e}")),
+        }
+    }
+
+    /// Save on exit / sign-out if auto-save is on and something changed.
+    pub fn save_if_needed(&mut self) {
+        if self.config.auto_save && self.save.dirty_since.is_some() {
+            self.save_now();
+        }
+    }
+
+    /// Track unsaved changes and auto-save once things settle.
+    fn track_changes(&mut self, ctx: &egui::Context) {
+        self.config.last_section = self.section;
+        let changed = self.config.to_json() != self.save.saved_json;
+        let now = ctx.input(|i| i.time);
+        match (changed, self.save.dirty_since) {
+            (false, _) => self.save.dirty_since = None,
+            (true, None) => self.save.dirty_since = Some(now),
+            (true, Some(_)) => {}
+        }
+        if let (true, Some(since)) = (self.config.auto_save, self.save.dirty_since) {
+            let waited = now - since;
+            if waited >= AUTO_SAVE_DELAY {
+                self.save_now();
+                ctx.request_repaint(); // refresh the "saved" status
+            } else {
+                ctx.request_repaint_after(std::time::Duration::from_secs_f64(
+                    AUTO_SAVE_DELAY - waited,
+                ));
+            }
+        }
+    }
+
+    fn handle_settings(&mut self, action: SettingsAction) {
+        match action {
+            SettingsAction::SaveNow => self.save_now(),
+            SettingsAction::Reload => {
+                let (config, error) = Config::load();
+                self.save.saved_json = config.to_json();
+                self.save.dirty_since = None;
+                self.save.error = error;
+                self.config = config;
+                self.section = Section::Settings;
+            }
+            SettingsAction::Reset(Reset::Esp) => self.config.esp = Default::default(),
+            SettingsAction::Reset(Reset::FreeCam) => self.config.freecam = Default::default(),
+            SettingsAction::Reset(Reset::All) => self.config = Config::default(),
         }
     }
 
     pub fn show(&mut self, ctx: &egui::Context, assets: &Assets) -> Option<HomeAction> {
         let mut action = None;
+        ctx.set_zoom_factor(self.config.ui_scale);
 
         egui::SidePanel::left("sidebar")
             .exact_width(SIDEBAR_WIDTH)
@@ -73,6 +152,10 @@ impl HomeScreen {
             .frame(Frame::new().fill(theme::BG).inner_margin(Margin::same(32)))
             .show(ctx, |ui| self.content(ui));
 
+        self.track_changes(ctx);
+        if matches!(action, Some(HomeAction::SignOut)) {
+            self.save_if_needed();
+        }
         action
     }
 
@@ -90,10 +173,22 @@ impl HomeScreen {
         ui.label(RichText::new("MENU").small().color(theme::TEXT_MUTED));
         ui.add_space(2.0);
 
-        for section in Section::ALL {
+        for section in Section::MENU {
             if nav_item(ui, section.title(), self.section == section).clicked() {
                 self.section = section;
             }
+        }
+
+        ui.add_space(18.0);
+        ui.label(RichText::new("GENERAL").small().color(theme::TEXT_MUTED));
+        ui.add_space(2.0);
+        let label = if self.save.dirty_since.is_some() && !self.config.auto_save {
+            "Settings  •" // unsaved changes
+        } else {
+            "Settings"
+        };
+        if nav_item(ui, label, self.section == Section::Settings).clicked() {
+            self.section = Section::Settings;
         }
 
         // Account area pinned to the bottom.
@@ -129,9 +224,14 @@ impl HomeScreen {
         egui::ScrollArea::vertical()
             .auto_shrink([false, false])
             .show(ui, |ui| match self.section {
-                Section::Esp => esp::show(ui, &mut self.esp),
-                Section::FreeCam => freecam::show(ui, &mut self.freecam),
+                Section::Esp => esp::show(ui, &mut self.config.esp),
+                Section::FreeCam => freecam::show(ui, &mut self.config.freecam),
                 Section::HawkEye => placeholder(ui, self.section.title()),
+                Section::Settings => {
+                    if let Some(a) = settings::show(ui, &mut self.config, &mut self.save) {
+                        self.handle_settings(a);
+                    }
+                }
             });
     }
 }
