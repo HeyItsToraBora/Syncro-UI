@@ -72,8 +72,8 @@ pub struct EspSettings {
     pub vehicle_max_distance: f32,
 }
 
-/// Width reserved in card headers for: Select all + switch + chevron.
-const CARD_CONTROLS_WIDTH: f32 = 175.0;
+/// Width reserved in ESP card headers for Select all + switch.
+const CARD_CONTROLS_WIDTH: f32 = 141.0;
 
 pub const DISTANCE_RANGE: std::ops::RangeInclusive<f32> = 25.0..=1000.0;
 
@@ -315,6 +315,7 @@ fn players_card(ui: &mut egui::Ui, s: &mut EspSettings) {
         "esp_card_players",
         "Players",
         subtitle,
+        CARD_CONTROLS_WIDTH,
         |ui, s| {
             switch(ui, &mut s.players_enabled);
             ui.add_space(12.0);
@@ -350,6 +351,7 @@ fn loot_card(ui: &mut egui::Ui, s: &mut EspSettings) {
         "esp_card_loot",
         "Loot",
         subtitle,
+        CARD_CONTROLS_WIDTH,
         |ui, s| {
             switch(ui, &mut s.loot_enabled);
             ui.add_space(12.0);
@@ -385,6 +387,7 @@ fn world_card(ui: &mut egui::Ui, s: &mut EspSettings) {
         "esp_card_world",
         "World",
         subtitle,
+        CARD_CONTROLS_WIDTH,
         |ui, s| {
             switch(ui, &mut s.world_enabled);
             ui.add_space(12.0);
@@ -418,6 +421,7 @@ fn vehicles_card(ui: &mut egui::Ui, s: &mut EspSettings) {
         "esp_card_vehicles",
         "Vehicles",
         subtitle,
+        CARD_CONTROLS_WIDTH,
         |ui, s| {
             switch(ui, &mut s.vehicles_enabled);
             ui.add_space(12.0);
@@ -454,12 +458,13 @@ fn vehicles_card(ui: &mut egui::Ui, s: &mut EspSettings) {
 
 /// A card whose body can be minimized. Click the title or the chevron to toggle.
 /// `controls` are laid out right-to-left next to the chevron and stay visible when minimized.
-fn collapsible_card<T>(
+pub(crate) fn collapsible_card<T>(
     ui: &mut egui::Ui,
     data: &mut T,
     id: &str,
     title: &str,
     subtitle: String,
+    controls_width: f32,
     controls: impl FnOnce(&mut egui::Ui, &mut T),
     body: impl FnOnce(&mut egui::Ui, &mut T),
 ) {
@@ -470,8 +475,8 @@ fn collapsible_card<T>(
 
         let mut toggle = false;
         ui.horizontal(|ui| {
-            // Leave room on the right for the switch, Select all and chevron.
-            let title_w = (ui.available_width() - CARD_CONTROLS_WIDTH).max(80.0);
+            // Leave room on the right for the controls and the chevron.
+            let title_w = (ui.available_width() - controls_width - 34.0).max(80.0);
             let title_resp = ui
                 .vertical(|ui| {
                     ui.set_max_width(title_w);
@@ -531,14 +536,14 @@ fn chevron_button(ui: &mut egui::Ui, openness: f32) -> egui::Response {
 }
 
 /// Grey out and lock the rest of this UI when a section's switch is off.
-fn dim_unless(ui: &mut egui::Ui, on: bool) {
+pub(crate) fn dim_unless(ui: &mut egui::Ui, on: bool) {
     if !on {
         ui.disable();
         ui.multiply_opacity(0.4);
     }
 }
 
-fn card(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui)) {
+pub(crate) fn card(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui)) {
     Frame::new()
         .fill(theme::CARD)
         .stroke(Stroke::new(1.0_f32, theme::CARD_BORDER))
@@ -571,7 +576,7 @@ fn master_switch(ui: &mut egui::Ui, on: &mut bool) {
 }
 
 /// Pill-shaped on/off switch.
-fn switch(ui: &mut egui::Ui, on: &mut bool) -> egui::Response {
+pub(crate) fn switch(ui: &mut egui::Ui, on: &mut bool) -> egui::Response {
     let (rect, mut resp) = ui.allocate_exact_size(vec2(46.0, 26.0), Sense::click());
     if resp.clicked() {
         *on = !*on;

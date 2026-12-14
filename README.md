@@ -18,6 +18,7 @@ Requires Rust 1.85+ (edition 2024).
 - `src/auth.rs` – sign-in / register screen (UI + input validation only)
 - `src/home.rs` – main screen after sign-in: sidebar (ESP, Free Cam, Hawk Eye) + content area
 - `src/esp.rs` – ESP section: master switch; players (+ Draw dropdown), loot rarities (+ Types dropdown), vehicles (car models grouped by tier, Draw dropdown), world objects; each card has its own switch and can be minimized; max distances and per-option colors (`EspSettings`)
+- `src/freecam.rs` – Free Cam section: master switch, rebindable toggle key, movement, camera and display settings (`FreeCamSettings`)
 - `src/theme.rs` – colors and styling
 - `src/assets.rs` – images embedded from `assets/`
 

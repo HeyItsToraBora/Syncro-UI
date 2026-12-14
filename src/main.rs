@@ -4,6 +4,7 @@ mod app;
 mod assets;
 mod auth;
 mod esp;
+mod freecam;
 mod home;
 mod theme;
 

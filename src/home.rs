@@ -7,6 +7,7 @@ use eframe::egui::{
 
 use crate::assets::Assets;
 use crate::esp::{self, EspSettings};
+use crate::freecam::{self, FreeCamSettings};
 use crate::theme;
 
 const SIDEBAR_WIDTH: f32 = 230.0;
@@ -39,6 +40,7 @@ pub struct HomeScreen {
     pub username: String,
     section: Section,
     pub esp: EspSettings,
+    pub freecam: FreeCamSettings,
 }
 
 impl HomeScreen {
@@ -47,6 +49,7 @@ impl HomeScreen {
             username,
             section: Section::default(),
             esp: EspSettings::default(),
+            freecam: FreeCamSettings::default(),
         }
     }
 
@@ -127,7 +130,8 @@ impl HomeScreen {
             .auto_shrink([false, false])
             .show(ui, |ui| match self.section {
                 Section::Esp => esp::show(ui, &mut self.esp),
-                Section::FreeCam | Section::HawkEye => placeholder(ui, self.section.title()),
+                Section::FreeCam => freecam::show(ui, &mut self.freecam),
+                Section::HawkEye => placeholder(ui, self.section.title()),
             });
     }
 }
