@@ -3,6 +3,8 @@
 mod app;
 mod assets;
 mod auth;
+mod esp;
+mod home;
 mod theme;
 
 fn main() -> eframe::Result {

@@ -56,6 +56,7 @@ pub fn apply(ctx: &egui::Context) {
         v.selection.bg_fill = ACCENT.gamma_multiply(0.45);
         v.selection.stroke = Stroke::new(1.0_f32, ACCENT_HOVER);
         v.hyperlink_color = ACCENT_HOVER;
+        v.handle_shape = egui::style::HandleShape::Circle;
         v.text_cursor.stroke = Stroke::new(2.0_f32, ACCENT_HOVER);
 
         let r = CornerRadius::same(RADIUS);

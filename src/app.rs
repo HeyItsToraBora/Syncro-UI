@@ -1,15 +1,13 @@
-use eframe::egui::{self, Frame, RichText};
+use eframe::egui;
 
 use crate::assets::Assets;
 use crate::auth::{AuthRequest, AuthScreen};
+use crate::home::{HomeAction, HomeScreen};
 use crate::theme;
 
 enum Screen {
     Auth(AuthScreen),
-    /// Placeholder shown after a successful submit, until real screens exist.
-    Home {
-        username: String,
-    },
+    Home(HomeScreen),
 }
 
 pub struct SyncroApp {
@@ -28,47 +26,28 @@ impl SyncroApp {
 
     /// No backend yet: every valid submit "succeeds".
     /// Replace this with real calls when the API is ready.
-    fn handle(&mut self, req: AuthRequest) {
+    fn handle_auth(&mut self, req: AuthRequest) {
         let username = match req {
             AuthRequest::Login { username, .. } => username,
             AuthRequest::Register { username, .. } => username,
         };
-        self.screen = Screen::Home { username };
+        self.screen = Screen::Home(HomeScreen::new(username));
     }
 }
 
 impl eframe::App for SyncroApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
-        let mut sign_out = false;
-        let mut request = None;
-
         match &mut self.screen {
-            Screen::Auth(auth) => request = auth.show(ctx, &self.assets),
-            Screen::Home { username } => {
-                egui::CentralPanel::default()
-                    .frame(Frame::new().fill(theme::BG))
-                    .show(ctx, |ui| {
-                        ui.vertical_centered(|ui| {
-                            ui.add_space(ui.available_height() * 0.4);
-                            ui.label(RichText::new(format!("Welcome, {username}")).heading());
-                            ui.label(
-                                RichText::new("Signed in (UI preview — no backend connected)")
-                                    .color(theme::TEXT_MUTED),
-                            );
-                            ui.add_space(12.0);
-                            if ui.button("Sign out").clicked() {
-                                sign_out = true;
-                            }
-                        });
-                    });
+            Screen::Auth(auth) => {
+                if let Some(req) = auth.show(ctx, &self.assets) {
+                    self.handle_auth(req);
+                }
             }
-        }
-
-        if let Some(req) = request {
-            self.handle(req);
-        }
-        if sign_out {
-            self.screen = Screen::Auth(AuthScreen::default());
+            Screen::Home(home) => {
+                if let Some(HomeAction::SignOut) = home.show(ctx, &self.assets) {
+                    self.screen = Screen::Auth(AuthScreen::default());
+                }
+            }
         }
     }
 }
